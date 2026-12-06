@@ -1,0 +1,599 @@
+// render.js — paints everything: three rooms as layered silhouettes,
+// Wren and Tam, hotspots with glints, dialogue, inventory, journal,
+// title and ending overlays, and the cursor verb label.
+import { DIALOGUE_H, FONT, INVENTORY_H, PALETTE, SCENE_H, SUBTITLE, TITLE, VIEW_H, VIEW_W } from "./config.js";
+import { HOTSPOTS, ITEMS, ROOMS } from "./story.js";
+import { currentLine, hasItem, objectiveFor } from "./state.js";
+
+function rect(ctx, x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+function ellipse(ctx, x, y, rx, ry, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function poly(ctx, points, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function text(ctx, value, x, y, font, color, align = "left") {
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.fillText(value, x, y);
+}
+
+function wrapText(ctx, value, x, y, maxWidth, lineHeight, font, color, maxLines = 3) {
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const words = value.split(" ");
+  const lines = [];
+  let current = "";
+  for (const word of words) {
+    const trial = current ? `${current} ${word}` : word;
+    if (ctx.measureText(trial).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = trial;
+    }
+  }
+  if (current) lines.push(current);
+  lines.slice(0, maxLines).forEach((line, i) => ctx.fillText(line, x, y + i * lineHeight));
+  return lines.length;
+}
+
+function paintSky(ctx) {
+  const grad = ctx.createLinearGradient(0, 0, 0, SCENE_H);
+  grad.addColorStop(0, PALETTE.skyTop);
+  grad.addColorStop(0.55, PALETTE.skyMid);
+  grad.addColorStop(0.8, PALETTE.dusk);
+  grad.addColorStop(1, PALETTE.sea);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, VIEW_W, SCENE_H);
+}
+
+function paintSea(ctx, horizonY) {
+  rect(ctx, 0, horizonY, VIEW_W, SCENE_H - horizonY, PALETTE.sea);
+  ctx.fillStyle = PALETTE.seaLight;
+  for (let i = 0; i < 26; i += 1) {
+    const y = horizonY + 14 + (i % 7) * 22;
+    const x = (i * 173) % VIEW_W;
+    ctx.fillRect(x, y, 42 + (i % 4) * 16, 3);
+  }
+  ctx.fillStyle = "rgba(220,230,240,0.16)";
+  ctx.fillRect(0, horizonY + 30, VIEW_W, 26);
+  ctx.fillRect(0, horizonY + 110, VIEW_W, 34);
+}
+
+function drawWren(ctx, state) {
+  const { x, y, face, walking } = state.wren;
+  const bob = walking ? Math.sin(x * 0.09) * 3 : 0;
+  const top = y - 118 + bob;
+  ellipse(ctx, x, y + 8, 34, 8, "rgba(0,0,0,0.35)");
+  // coat silhouette: long keeper's coat, hood, lantern arm
+  poly(ctx, [[x - 24, y], [x - 18, top + 34], [x - 8, top + 8], [x + 12, top + 8], [x + 20, top + 36], [x + 26, y]], "#2f3e5c");
+  ellipse(ctx, x + 2, top + 2, 13, 14, "#e8c39a");
+  poly(ctx, [[x - 12, top - 2], [x + 16, top - 2], [x + 10, top - 14], [x - 6, top - 14]], "#22304d");
+  // lantern in the forward hand, with glow
+  const lx = x + face * 34;
+  const ly = top + 62;
+  const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 46);
+  glow.addColorStop(0, "rgba(255,224,138,0.85)");
+  glow.addColorStop(1, "rgba(255,224,138,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(lx, ly, 46, 0, Math.PI * 2);
+  ctx.fill();
+  rect(ctx, lx - 8, ly - 12, 16, 22, "#1a1a2e");
+  rect(ctx, lx - 5, ly - 8, 10, 14, PALETTE.lampGlow);
+  rect(ctx, x + face * 14, top + 40, face * 20, 8, "#2f3e5c");
+  text(ctx, "Wren", x, y + 22, FONT.small, PALETTE.cream, "center");
+}
+
+function drawTam(ctx, x, y) {
+  ellipse(ctx, x, y + 8, 34, 8, "rgba(0,0,0,0.35)");
+  poly(ctx, [[x - 24, y], [x - 18, y - 84], [x - 6, y - 108], [x + 14, y - 108], [x + 20, y - 84], [x + 26, y]], "#4a3220");
+  ellipse(ctx, x + 4, y - 114, 13, 14, "#d9a878");
+  rect(ctx, x - 14, y - 130, 38, 7, "#2a1c10");
+  rect(ctx, x - 4, y - 142, 20, 14, "#2a1c10");
+  // oar leaning at his side
+  ctx.strokeStyle = PALETTE.woodLight;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(x + 30, y - 96);
+  ctx.lineTo(x + 52, y + 2);
+  ctx.stroke();
+  poly(ctx, [[x + 46, y - 6], [x + 64, y + 4], [x + 52, y + 10]], PALETTE.woodLight);
+  text(ctx, "Tam Orr", x, y + 22, FONT.small, PALETTE.cream, "center");
+}
+
+function glint(ctx, x, y) {
+  ctx.strokeStyle = PALETTE.accent;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 7, y);
+  ctx.lineTo(x + 7, y);
+  ctx.moveTo(x, y - 7);
+  ctx.lineTo(x, y + 7);
+  ctx.stroke();
+}
+
+function paintCottage(ctx, state) {
+  rect(ctx, 0, 0, VIEW_W, SCENE_H, "#3a2c20");
+  rect(ctx, 0, 0, VIEW_W, 120, "#2a1f16");
+  rect(ctx, 0, 480, VIEW_W, SCENE_H - 480, "#241a12");
+  for (let i = 0; i < 9; i += 1) rect(ctx, i * 150, 480, 4, SCENE_H - 480, "#1a120b");
+  // window with fog
+  rect(ctx, 880, 70, 220, 170, "#0e1626");
+  rect(ctx, 880, 70, 220, 170, "rgba(180,200,220,0.25)");
+  rect(ctx, 984, 70, 8, 170, PALETTE.wood);
+  rect(ctx, 880, 150, 220, 8, PALETTE.wood);
+  if (state.flags.lampLit) {
+    const beam = ctx.createLinearGradient(880, 150, 1100, 150);
+    beam.addColorStop(0, "rgba(255,224,138,0)");
+    beam.addColorStop(1, "rgba(255,224,138,0.5)");
+    ctx.fillStyle = beam;
+    ctx.fillRect(880, 120, 220, 60);
+  }
+  // stove
+  rect(ctx, 150, 300, 210, 180, "#23242c");
+  rect(ctx, 170, 260, 50, 60, "#23242c");
+  rect(ctx, 180, 380, 150, 80, "#15161c");
+  if (state.flags.stoveLit) {
+    ellipse(ctx, 255, 425, 46, 24, "#e86a2a");
+    ellipse(ctx, 255, 428, 26, 13, "#ffc46b");
+    const glow = ctx.createRadialGradient(255, 420, 4, 255, 420, 120);
+    glow.addColorStop(0, "rgba(255,160,60,0.35)");
+    glow.addColorStop(1, "rgba(255,160,60,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(255, 420, 120, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (state.flags.stoveKindling) {
+    rect(ctx, 200, 430, 110, 14, PALETTE.woodLight);
+    rect(ctx, 210, 418, 90, 12, PALETTE.wood);
+  }
+  // kettle on the stove
+  ellipse(ctx, 225, 258, 44, 30, "#5a6068");
+  rect(ctx, 262, 240, 22, 10, "#5a6068");
+  ctx.strokeStyle = "#5a6068";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(225, 238, 26, Math.PI, 0);
+  ctx.stroke();
+  if (state.flags.stoveLit && !state.flags.teaPoured) {
+    ctx.fillStyle = "rgba(240,244,248,0.7)";
+    ctx.beginPath();
+    ctx.arc(282, 224, 7, 0, Math.PI * 2);
+    ctx.arc(290, 208, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // mantel with matches
+  rect(ctx, 120, 220, 260, 16, PALETTE.woodLight);
+  rect(ctx, 140, 236, 20, 40, PALETTE.wood);
+  rect(ctx, 340, 236, 20, 40, PALETTE.wood);
+  if (!state.taken.matches) {
+    rect(ctx, 190, 196, 52, 24, "#c0392b");
+    rect(ctx, 190, 196, 52, 8, "#f2e8cf");
+    glint(ctx, 216, 188);
+  }
+  ellipse(ctx, 320, 212, 16, 10, "#d8cfb8");
+  // kitchen drawer unit
+  rect(ctx, 520, 330, 150, 150, PALETTE.wood);
+  rect(ctx, 535, 345, 120, 52, PALETTE.woodLight);
+  rect(ctx, 535, 408, 120, 52, PALETTE.woodLight);
+  ellipse(ctx, 595, 371, 8, 5, PALETTE.brass);
+  ellipse(ctx, 595, 434, 8, 5, PALETTE.brass);
+  if (!state.taken.shears) glint(ctx, 595, 345);
+  // logbook desk
+  rect(ctx, 760, 390, 170, 14, PALETTE.woodLight);
+  rect(ctx, 775, 404, 14, 76, PALETTE.wood);
+  rect(ctx, 900, 404, 14, 76, PALETTE.wood);
+  poly(ctx, [[785, 390], [845, 378], [905, 390], [845, 400]], PALETTE.paper);
+  ctx.strokeStyle = "#8a7a5c";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(845, 378);
+  ctx.lineTo(845, 400);
+  ctx.stroke();
+  glint(ctx, 845, 366);
+  // door to jetty
+  rect(ctx, 1120, 200, 120, 280, PALETTE.wood);
+  rect(ctx, 1134, 214, 92, 110, "#1b2a4a");
+  ellipse(ctx, 1146, 350, 7, 7, PALETTE.brass);
+  text(ctx, "to jetty →", 1180, 492, FONT.small, PALETTE.cream, "center");
+}
+
+function paintJetty(ctx, state) {
+  paintSky(ctx);
+  paintSea(ctx, 340);
+  // lighthouse tower silhouette, focal point behind the boathouse
+  poly(ctx, [[700, 340], [716, 120], [804, 120], [820, 340]], "#202a40");
+  rect(ctx, 712, 190, 96, 26, "#2e3d5c");
+  rect(ctx, 708, 270, 104, 26, "#2e3d5c");
+  if (state.flags.lampLit) {
+    ellipse(ctx, 760, 100, 26, 20, PALETTE.lampGlow);
+    const beam = ctx.createRadialGradient(760, 100, 4, 760, 100, 190);
+    beam.addColorStop(0, "rgba(255,224,138,0.55)");
+    beam.addColorStop(1, "rgba(255,224,138,0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.arc(760, 100, 190, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    rect(ctx, 736, 84, 48, 32, "#10182a");
+  }
+  // jetty planks
+  rect(ctx, 0, 470, VIEW_W, 86, "#3a2a1a");
+  for (let i = 0; i < 11; i += 1) rect(ctx, i * 120, 470, 5, 86, "#2a1e12");
+  rect(ctx, 60, 500, 18, 56, "#2a1e12");
+  rect(ctx, 620, 500, 18, 56, "#2a1e12");
+  rect(ctx, 1180, 500, 18, 56, "#2a1e12");
+  // boathouse
+  rect(ctx, 430, 250, 240, 220, "#4a3520");
+  poly(ctx, [[410, 250], [550, 180], [690, 250]], "#33241a");
+  rect(ctx, 480, 260, 150, 190, state.flags.cupboardOpen ? "#6b4e30" : "#3a2a1a");
+  rect(ctx, 495, 275, 120, 160, state.flags.cupboardOpen ? "#1c140c" : "#4a3520");
+  if (state.flags.cupboardOpen && !state.taken.oilCan) {
+    rect(ctx, 532, 340, 46, 62, "#7a3b2e");
+    rect(ctx, 546, 322, 18, 20, "#7a3b2e");
+    glint(ctx, 555, 312);
+  }
+  if (!state.flags.cupboardOpen) {
+    ellipse(ctx, 612, 360, 9, 11, PALETTE.brass);
+    glint(ctx, 612, 340);
+  }
+  // cottage door at left
+  rect(ctx, 40, 220, 110, 250, "#4a3520");
+  poly(ctx, [[24, 220], [95, 168], [166, 220]], "#33241a");
+  ellipse(ctx, 132, 350, 7, 7, PALETTE.brass);
+  text(ctx, "cottage", 95, 486, FONT.small, PALETTE.cream, "center");
+  // tower door
+  rect(ctx, 700, 180, 120, 280, "#2e3d5c");
+  ellipse(ctx, 806, 330, 7, 7, PALETTE.brass);
+  text(ctx, "tower ↑", 760, 474, FONT.small, PALETTE.cream, "center");
+  // woodpile
+  rect(ctx, 180, 410, 240, 60, PALETTE.wood);
+  for (let i = 0; i < 5; i += 1) {
+    ellipse(ctx, 210 + i * 44, 400, 20, 14, PALETTE.woodLight);
+    ellipse(ctx, 232 + i * 44, 376, 18, 12, "#8a6a44");
+  }
+  poly(ctx, [[172, 360], [428, 360], [410, 336], [190, 336]], "#2e4a3a");
+  if (!state.taken.kindling) glint(ctx, 300, 330);
+  // rowboat
+  poly(ctx, [[960, 450], [1220, 450], [1180, 492], [1000, 492]], "#5a3d24");
+  rect(ctx, 1000, 428, 180, 10, PALETTE.woodLight);
+  ctx.strokeStyle = PALETTE.woodLight;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(1030, 428);
+  ctx.lineTo(1080, 478);
+  ctx.stroke();
+  // Tam stands by the boat
+  drawTam(ctx, 940, 478);
+  // Petrel light on the horizon once the lamp is lit
+  if (state.flags.lampLit) {
+    ellipse(ctx, 1100, 336, 7, 7, PALETTE.lampGlow);
+    text(ctx, "Petrel", 1100, 316, FONT.small, PALETTE.cream, "center");
+  }
+}
+
+function paintLampRoom(ctx, state) {
+  rect(ctx, 0, 0, VIEW_W, SCENE_H, "#141c33");
+  rect(ctx, 0, 470, VIEW_W, SCENE_H - 470, "#1c2742");
+  // window to sea, left
+  rect(ctx, 120, 140, 240, 200, "#1b2a4a");
+  rect(ctx, 120, 240, 240, 100, PALETTE.sea);
+  rect(ctx, 120, 140, 240, 200, "rgba(180,200,220,0.18)");
+  rect(ctx, 234, 140, 8, 200, PALETTE.wood);
+  rect(ctx, 120, 234, 240, 8, PALETTE.wood);
+  if (state.flags.lampLit) {
+    ellipse(ctx, 300, 252, 6, 6, PALETTE.lampGlow);
+    text(ctx, "Petrel answers", 240, 126, FONT.small, PALETTE.cream, "center");
+  } else {
+    text(ctx, "fog", 240, 126, FONT.small, "#9fb2cc", "center");
+  }
+  // the lamp — focal point
+  const cx = 640;
+  const cy = 230;
+  if (state.flags.lampLit) {
+    const beam = ctx.createRadialGradient(cx, cy, 6, cx, cy, 320);
+    beam.addColorStop(0, "rgba(255,224,138,0.75)");
+    beam.addColorStop(0.4, "rgba(255,200,100,0.28)");
+    beam.addColorStop(1, "rgba(255,200,100,0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 320, 0, Math.PI * 2);
+    ctx.fill();
+    poly(ctx, [[cx, cy], [VIEW_W, cy - 90], [VIEW_W, cy + 90]], "rgba(255,224,138,0.14)");
+    poly(ctx, [[cx, cy], [0, cy - 70], [0, cy + 70]], "rgba(255,224,138,0.10)");
+  }
+  rect(ctx, cx - 70, cy + 70, 140, 90, "#2a3242");
+  rect(ctx, cx - 46, cy - 70, 92, 140, state.flags.lampLit ? "#ffe08a" : "#3a4660");
+  ctx.strokeStyle = "#8a8f98";
+  ctx.lineWidth = 3;
+  for (let i = -2; i <= 2; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * 18, cy - 70);
+    ctx.lineTo(cx + i * 18, cy + 70);
+    ctx.stroke();
+  }
+  ellipse(ctx, cx, cy, state.flags.lampLit ? 26 : 14, state.flags.lampLit ? 34 : 18, state.flags.lampLit ? "#fff3c4" : "#202a40");
+  poly(ctx, [[cx - 60, cy - 70], [cx, cy - 104], [cx + 60, cy - 70]], "#2a3242");
+  if (state.flags.lampOiled && !state.flags.lampLit) glint(ctx, cx + 60, cy - 40);
+  text(ctx, state.flags.lampLit ? "lamp lit" : state.flags.lampOiled ? "lamp oiled — wants a match" : "lamp dry", cx, cy + 186, FONT.small, PALETTE.cream, "center");
+  // fog bell and rope, right
+  rect(ctx, 920, 120, 130, 14, PALETTE.wood);
+  poly(ctx, [[960, 134], [1010, 134], [1022, 190], [948, 190]], "#6b7280");
+  ellipse(ctx, 985, 196, 12, 8, "#4b5563");
+  ctx.strokeStyle = state.flags.bellCut ? "#d8cfb8" : "#8a7a5c";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(985, 204);
+  ctx.lineTo(985, 430);
+  ctx.stroke();
+  if (!state.flags.bellCut) {
+    ctx.strokeStyle = "#5a6b3a";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 5; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(968, 250 + i * 26);
+      ctx.lineTo(1004, 262 + i * 26);
+      ctx.stroke();
+    }
+    glint(ctx, 985, 320);
+    text(ctx, "tangled rope", 985, 452, FONT.small, "#ffb347", "center");
+  } else {
+    text(ctx, state.flags.bellRung ? "bell rung" : "rope free — pull it", 985, 452, FONT.small, PALETTE.good, "center");
+  }
+  // oil shelf
+  rect(ctx, 160, 430, 200, 12, PALETTE.woodLight);
+  rect(ctx, 180, 398, 26, 32, "#3a3f4a");
+  rect(ctx, 218, 404, 22, 26, "#3a3f4a");
+  poly(ctx, [[258, 430], [274, 404], [290, 430]], "#8a8f98");
+  // stairs down
+  for (let i = 0; i < 4; i += 1) rect(ctx, 1080 + i * 10, 430 - i * 28, 150 - i * 10, 16, "#2e3d5c");
+  text(ctx, "stairs ↓", 1155, 470, FONT.small, PALETTE.cream, "center");
+}
+
+function paintHotspotHints(ctx, state) {
+  const list = HOTSPOTS[state.room] ?? [];
+  for (const h of list) {
+    const [hx, hy, hw, hh] = h.rect;
+    const isHover = state.hover && state.hover.id === h.id;
+    if (state.showLabels || isHover) {
+      ctx.strokeStyle = isHover ? PALETTE.accent : "rgba(247,240,220,0.55)";
+      ctx.lineWidth = isHover ? 3 : 2;
+      ctx.strokeRect(hx, hy, hw, hh);
+    }
+    if (state.showLabels) {
+      ctx.font = FONT.label;
+      const label = h.label;
+      const w = ctx.measureText(label).width + 20;
+      rect(ctx, hx + hw / 2 - w / 2, hy - 34, w, 26, "rgba(20,28,51,0.92)");
+      ctx.strokeStyle = PALETTE.panelEdge;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(hx + hw / 2 - w / 2, hy - 34, w, 26);
+      text(ctx, label, hx + hw / 2, hy - 20, FONT.label, PALETTE.cream, "center");
+    }
+  }
+}
+
+function drawItemIcon(ctx, icon, x, y, size) {
+  const s = size;
+  ctx.save();
+  ctx.translate(x, y);
+  if (icon === "match") {
+    rect(ctx, -s * 0.36, -s * 0.2, s * 0.72, s * 0.4, "#c0392b");
+    rect(ctx, -s * 0.36, -s * 0.2, s * 0.72, s * 0.14, "#f2e8cf");
+  } else if (icon === "wood") {
+    rect(ctx, -s * 0.4, -s * 0.08, s * 0.8, s * 0.16, PALETTE.woodLight);
+    rect(ctx, -s * 0.34, -s * 0.28, s * 0.68, s * 0.14, "#8a6a44");
+    rect(ctx, -s * 0.3, s * 0.12, s * 0.6, s * 0.14, PALETTE.wood);
+  } else if (icon === "mug") {
+    rect(ctx, -s * 0.28, -s * 0.3, s * 0.5, s * 0.6, "#e8eef4");
+    ctx.strokeStyle = "#e8eef4";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(s * 0.3, 0, s * 0.18, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ellipse(ctx, -s * 0.03, -s * 0.3, s * 0.24, s * 0.07, "#8a5a2b");
+  } else if (icon === "key") {
+    ctx.strokeStyle = PALETTE.brass;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(-s * 0.22, 0, s * 0.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.04, 0);
+    ctx.lineTo(s * 0.38, 0);
+    ctx.moveTo(s * 0.26, 0);
+    ctx.lineTo(s * 0.26, s * 0.2);
+    ctx.moveTo(s * 0.38, 0);
+    ctx.lineTo(s * 0.38, s * 0.26);
+    ctx.stroke();
+  } else if (icon === "can") {
+    rect(ctx, -s * 0.28, -s * 0.14, s * 0.56, s * 0.5, "#7a3b2e");
+    rect(ctx, -s * 0.08, -s * 0.36, s * 0.16, s * 0.24, "#7a3b2e");
+    rect(ctx, -s * 0.28, -s * 0.02, s * 0.56, s * 0.1, "#a8543f");
+  } else if (icon === "shears") {
+    ctx.strokeStyle = "#c8ccd4";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.34, -s * 0.3);
+    ctx.lineTo(s * 0.3, s * 0.26);
+    ctx.moveTo(-s * 0.34, s * 0.3);
+    ctx.lineTo(s * 0.3, -s * 0.26);
+    ctx.stroke();
+    ctx.strokeStyle = "#c0392b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(-s * 0.38, -s * 0.34, s * 0.1, 0, Math.PI * 2);
+    ctx.arc(-s * 0.38, s * 0.34, s * 0.1, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (icon === "book") {
+    rect(ctx, -s * 0.3, -s * 0.36, s * 0.6, s * 0.72, "#5a3d24");
+    rect(ctx, -s * 0.24, -s * 0.3, s * 0.48, s * 0.6, PALETTE.paper);
+    rect(ctx, -s * 0.3, -s * 0.36, s * 0.08, s * 0.72, "#3a2a1a");
+  }
+  ctx.restore();
+}
+
+function paintInventory(ctx, state) {
+  const y = VIEW_H - INVENTORY_H;
+  rect(ctx, 0, y, VIEW_W, INVENTORY_H, PALETTE.panel);
+  rect(ctx, 0, y, VIEW_W, 3, PALETTE.panelEdge);
+  text(ctx, "Inventory", 18, y + INVENTORY_H / 2, FONT.dialogueName, PALETTE.cream);
+  const slot = 86;
+  const startX = 150;
+  state.inventory.forEach((itemId, i) => {
+    const item = ITEMS[itemId];
+    if (!item) return;
+    const x = startX + i * (slot + 10);
+    const selected = state.selected === itemId;
+    rect(ctx, x, y + 7, slot, INVENTORY_H - 14, selected ? "#3a4a6b" : "#1c2742");
+    ctx.strokeStyle = selected ? PALETTE.accent : PALETTE.panelEdge;
+    ctx.lineWidth = selected ? 3 : 2;
+    ctx.strokeRect(x, y + 7, slot, INVENTORY_H - 14);
+    drawItemIcon(ctx, item.icon, x + slot / 2, y + 28, 34);
+    text(ctx, item.name, x + slot / 2, y + INVENTORY_H - 14, FONT.item, PALETTE.cream, "center");
+    text(ctx, String(i + 1), x + 10, y + 16, FONT.small, "#9fb2cc");
+  });
+  if (state.selected && ITEMS[state.selected]) {
+    text(ctx, `Using: ${ITEMS[state.selected].name} — click a hotspot`, VIEW_W - 18, y + INVENTORY_H / 2, FONT.item, PALETTE.accent, "right");
+  }
+}
+
+function paintDialogue(ctx, state) {
+  const y = SCENE_H;
+  rect(ctx, 0, y, VIEW_W, DIALOGUE_H, PALETTE.panel);
+  rect(ctx, 0, y, VIEW_W, 3, PALETTE.panelEdge);
+  const line = currentLine(state);
+  if (line) {
+    text(ctx, line.speaker, 24, y + 24, FONT.dialogueName, PALETTE.accent);
+    wrapText(ctx, line.line, 24, y + 52, VIEW_W - 160, 24, FONT.dialogue, PALETTE.cream, 2);
+    if (state.dialogue.length > 1) {
+      text(ctx, `${state.dialogueIndex + 1} / ${state.dialogue.length}  ·  click ▸`, VIEW_W - 24, y + DIALOGUE_H - 18, FONT.small, "#9fb2cc", "right");
+    }
+  } else {
+    text(ctx, "Wren", 24, y + 24, FONT.dialogueName, PALETTE.accent);
+    wrapText(ctx, "Click a hotspot and Wren will walk there and act. Hover tells you what answers.", 24, y + 52, VIEW_W - 48, 24, FONT.dialogue, "#c8d2e4", 2);
+  }
+}
+
+function paintTopBar(ctx, state) {
+  rect(ctx, 0, 0, VIEW_W, 44, "rgba(20,28,51,0.85)");
+  text(ctx, ROOMS[state.room].name, 18, 22, FONT.room, PALETTE.cream);
+  text(ctx, `Objective: ${objectiveFor(state)}`, VIEW_W / 2, 22, FONT.objective, "#c8d2e4", "center");
+  text(ctx, "H: hint · Space: labels", VIEW_W - 18, 22, FONT.small, "#9fb2cc", "right");
+}
+
+function paintJournal(ctx, state) {
+  rect(ctx, 0, 0, VIEW_W, SCENE_H, "rgba(10,14,26,0.72)");
+  const x = 300;
+  const y = 60;
+  const w = 680;
+  const h = 440;
+  rect(ctx, x, y, w, h, PALETTE.paper);
+  ctx.strokeStyle = "#8a7a5c";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, w, h);
+  text(ctx, "Gullspire Logbook", x + w / 2, y + 34, FONT.room, PALETTE.ink, "center");
+  let cy = y + 78;
+  for (const entry of state.journal) {
+    const used = wrapText(ctx, `· ${entry}`, x + 36, cy, w - 72, 22, FONT.journal, PALETTE.ink, 2);
+    cy += used * 22 + 10;
+  }
+  text(ctx, "Click or press Esc to close", x + w / 2, y + h - 24, FONT.small, "#6b5d45", "center");
+}
+
+function paintTitle(ctx, state) {
+  // Compact banner across the top of the scene: the cottage, Wren and the
+  // labelled hotspots stay visible below it, so the opening screen reads
+  // as the game being played rather than a menu covering it.
+  const x = 150;
+  const y = 56;
+  const w = 980;
+  const h = 118;
+  rect(ctx, x, y, w, h, "rgba(20,28,51,0.92)");
+  ctx.strokeStyle = PALETTE.brass;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, w, h);
+  text(ctx, TITLE, x + 28, y + 42, FONT.title, PALETTE.cream);
+  text(ctx, SUBTITLE, x + 28, y + 82, FONT.subtitle, PALETTE.accent);
+  text(ctx, "Move the pointer — the label tells you what will answer.", x + w - 28, y + 30, FONT.small, PALETTE.cream, "right");
+  text(ctx, "Click a hotspot: Wren walks there, then acts at once.", x + w - 28, y + 52, FONT.small, PALETTE.cream, "right");
+  text(ctx, "Click an object, then a hotspot, to use it. H: hint. Space: labels.", x + w - 28, y + 74, FONT.small, PALETTE.cream, "right");
+  text(ctx, "Click anywhere to begin", x + w - 28, y + 98, FONT.dialogueName, PALETTE.accent, "right");
+}
+
+function paintEnding(ctx, state) {
+  rect(ctx, 0, 0, VIEW_W, SCENE_H, "rgba(10,14,26,0.55)");
+  const x = 320;
+  const y = 70;
+  const w = 640;
+  const h = 380;
+  rect(ctx, x, y, w, h, "rgba(20,28,51,0.95)");
+  ctx.strokeStyle = PALETTE.brass;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, w, h);
+  text(ctx, "The End", x + w / 2, y + 46, FONT.endTitle, PALETTE.cream, "center");
+  text(ctx, "Gullspire shines. The bell has spoken. The Petrel is home.", x + w / 2, y + 84, FONT.small, PALETTE.accent, "center");
+  let cy = y + 112;
+  for (const entry of state.journal) {
+    const used = wrapText(ctx, `· ${entry}`, x + 40, cy, w - 80, 20, FONT.journal, PALETTE.cream, 2);
+    cy += used * 20 + 4;
+  }
+  text(ctx, "Tam rows out to meet her. Wren signs the log.", x + w / 2, y + h - 62, FONT.small, "#c8d2e4", "center");
+  text(ctx, "Click to play again", x + w / 2, y + h - 30, FONT.dialogueName, PALETTE.accent, "center");
+}
+
+function paintVerbLabel(ctx, state) {
+  if (!state.hover) return;
+  let label = state.hover.verb;
+  if (state.selected && ITEMS[state.selected]) {
+    label = `Use ${ITEMS[state.selected].short} on ${state.hover.label}`;
+  }
+  ctx.font = FONT.verb;
+  const w = ctx.measureText(label).width + 24;
+  const x = Math.min(Math.max(state.mouse.x + 16, 8), VIEW_W - w - 8);
+  const y = Math.min(state.mouse.y + 18, SCENE_H - 34);
+  rect(ctx, x, y, w, 30, "rgba(20,28,51,0.92)");
+  ctx.strokeStyle = PALETTE.accent;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, 30);
+  text(ctx, label, x + w / 2, y + 15, FONT.verb, PALETTE.cream, "center");
+}
+
+export function paint(ctx, state) {
+  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  if (state.room === "cottage") paintCottage(ctx, state);
+  else if (state.room === "jetty") paintJetty(ctx, state);
+  else paintLampRoom(ctx, state);
+  drawWren(ctx, state);
+  paintTopBar(ctx, state);
+  paintDialogue(ctx, state);
+  paintInventory(ctx, state);
+  if (state.showTitle) paintTitle(ctx, state);
+  // Hotspot outlines and labels draw over the title banner so they stay at
+  // full brightness on the opening screen; the journal and ending modals
+  // still cover them.
+  paintHotspotHints(ctx, state);
+  if (state.showJournal) paintJournal(ctx, state);
+  if (state.flags.won) paintEnding(ctx, state);
+  paintVerbLabel(ctx, state);
+}
