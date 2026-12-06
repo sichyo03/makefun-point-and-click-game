@@ -88,7 +88,11 @@ export function applyShot(state, name) {
     state.showLabels = true;
     state.wren.x = 820;
     state.wren.y = 460;
+    // Pointer resting on the bell rope, exactly as a mousemove there
+    // leaves it: the cursor verb label ("Look at bell rope") is part of
+    // the frame, matching the objective to cut the rope free next.
     state.mouse = { x: 985, y: 320 };
+    state.hover = hotspotAt(state, state.mouse.x, state.mouse.y);
     say(state, "Wren fills the reservoir and trims the wick. The lamp is ready — it only wants a match now. The bell rope still wants cutting.");
   } else if (name === "end") {
     playThroughToWon(state);
