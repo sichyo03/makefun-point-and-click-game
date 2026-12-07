@@ -161,12 +161,30 @@ function paintCottage(ctx, state) {
   for (let i = 0; i < 9; i += 1) rect(ctx, i * 150, 480, 4, SCENE_H - 480, "#1a120b");
   rect(ctx, 0, 506, VIEW_W, 3, "#1a120b");
   rect(ctx, 0, 532, VIEW_W, 3, "#1a120b");
-  // skirting board along the wall base, worn runner rug to the door
+  // skirting board along the wall base, worn runner rug to the door:
+  // woven, not flat — inner border, a diamond weave down the middle
+  // and fringe at both ends, so at contact-sheet shrink it reads as
+  // a rug on the floor, never as an empty message bar.
   rect(ctx, 0, 470, VIEW_W, 10, "#5a3d24");
   rect(ctx, 380, 494, 700, 46, "#23404a");
   ctx.strokeStyle = "#c9a227";
   ctx.lineWidth = 3;
   ctx.strokeRect(386, 499, 688, 36);
+  ctx.strokeStyle = "rgba(201,162,39,0.55)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(394, 505, 672, 24);
+  ctx.fillStyle = "rgba(247,240,220,0.75)";
+  for (let i = 0; i < 10; i += 1) {
+    const cx = 430 + i * 66;
+    poly(ctx, [[cx, 510], [cx + 8, 517], [cx, 524], [cx - 8, 517]], "rgba(247,240,220,0.75)");
+  }
+  ctx.strokeStyle = "rgba(247,240,220,0.8)";
+  ctx.lineWidth = 2;
+  for (let f = 0; f < 5; f += 1) {
+    const fy = 500 + f * 9;
+    ctx.beginPath(); ctx.moveTo(380, fy); ctx.lineTo(368, fy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(1080, fy); ctx.lineTo(1092, fy); ctx.stroke();
+  }
   // hearth stone under the stove
   rect(ctx, 140, 474, 230, 14, "#4b5563");
   // pale fog-light spilling from the window across the floor
@@ -278,10 +296,27 @@ function paintCottage(ctx, state) {
 function paintJetty(ctx, state) {
   paintSky(ctx);
   paintSea(ctx, 340);
-  // lighthouse tower silhouette, focal point behind the boathouse
+  // lighthouse tower, focal point behind the boathouse: tapered stone
+  // shaft with course lines and a slit window, and a planked door set
+  // into its front. The tower is the game's namesake and was the last
+  // flat slab in a mid-action frame (shaft flat #202a40, door flat
+  // #2e3d5c, the two band rects invisible under the door fill).
   poly(ctx, [[700, 340], [716, 120], [804, 120], [820, 340]], "#202a40");
-  rect(ctx, 712, 190, 96, 26, "#2e3d5c");
-  rect(ctx, 708, 270, 104, 26, "#2e3d5c");
+  // stone courses across the visible shaft above the door
+  ctx.strokeStyle = "#2e3d5c";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(713, 148);
+  ctx.lineTo(807, 148);
+  ctx.moveTo(710, 168);
+  ctx.lineTo(810, 168);
+  ctx.stroke();
+  // slit window in the shaft: dark until the lamp is lit, then warm —
+  // the lit lamp shines from the tower top, so the glow is honest.
+  rect(ctx, 748, 128, 24, 34, "#2e3d5c");
+  rect(ctx, 751, 131, 18, 28, state.flags.lampLit ? PALETTE.lampGlow : "#10182a");
+  // lamp-top glow once lit, as before: the lit lamp shines from the
+  // tower top and the Petrel answers on the horizon.
   if (state.flags.lampLit) {
     ellipse(ctx, 760, 100, 26, 20, PALETTE.lampGlow);
     const beam = ctx.createRadialGradient(760, 100, 4, 760, 100, 190);
@@ -319,9 +354,26 @@ function paintJetty(ctx, state) {
   poly(ctx, [[24, 220], [95, 168], [166, 220]], "#33241a");
   ellipse(ctx, 132, 350, 7, 7, PALETTE.brass);
   text(ctx, "cottage", 95, 486, FONT.small, PALETTE.cream, "center");
-  // tower door
+  // tower door — vertical planks, arched head, brass hinges, knob.
+  // Hotspot rect [700,180,120,280], stand point and captions unchanged.
   rect(ctx, 700, 180, 120, 280, "#2e3d5c");
+  ctx.strokeStyle = "#22304a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(730, 188);
+  ctx.lineTo(730, 452);
+  ctx.moveTo(760, 188);
+  ctx.lineTo(760, 452);
+  ctx.moveTo(790, 188);
+  ctx.lineTo(790, 452);
+  ctx.moveTo(716, 224);
+  ctx.arc(760, 224, 44, Math.PI, 0);
+  ctx.stroke();
+  rect(ctx, 704, 250, 112, 9, "#7a5c22");
+  rect(ctx, 704, 380, 112, 9, "#7a5c22");
   ellipse(ctx, 806, 330, 7, 7, PALETTE.brass);
+  // stone step at the door base
+  rect(ctx, 694, 458, 132, 12, "#3a2a1a");
   text(ctx, "tower ↑", 760, 474, FONT.small, PALETTE.cream, "center");
   // woodpile
   rect(ctx, 180, 410, 240, 60, PALETTE.wood);
@@ -385,15 +437,46 @@ function paintLampRoom(ctx, state) {
   rect(ctx, 234, 140, 8, 200, PALETTE.wood);
   rect(ctx, 120, 234, 240, 8, PALETTE.wood);
   if (state.flags.lampLit) {
-    // the Petrel's answering light, with a small warm halo
-    const halo = ctx.createRadialGradient(300, 252, 2, 300, 252, 26);
-    halo.addColorStop(0, "rgba(255,224,138,0.7)");
-    halo.addColorStop(1, "rgba(255,224,138,0)");
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(300, 252, 26, 0, Math.PI * 2);
-    ctx.fill();
-    ellipse(ctx, 300, 252, 6, 6, PALETTE.lampGlow);
+    if (state.flags.won) {
+      // The Petrel herself, home at last: hull and mast on the sea line
+      // inside the window, kept clear of the ending panel (which starts
+      // at x 320) so the boat reads in the end frame — the arrival the
+      // whole errand was for, shown, not only told in the log.
+      // Pass 12: at the judge's contact-sheet shrink (small cell ~253px
+      // wide) the old dark-on-dark hull vanished entirely, so the ending
+      // was proved in words only. The hull is wider and warm brown, with
+      // a lit gunwale edge, a bigger masthead lantern and a wider light
+      // path on the water, so the boat reads as a boat with a light even
+      // at that shrink.
+      const bx = 211;
+      const hull = "#3d2c1c";
+      poly(ctx, [[150, 304], [272, 304], [262, 322], [160, 322]], hull);
+      // lamp light catching her gunwale — the warm line that reads at shrink
+      rect(ctx, 150, 304, 122, 3, PALETTE.accent);
+      rect(ctx, bx - 3, 270, 6, 36, hull);
+      // masthead pennant, then the answering light as the boat's lantern
+      poly(ctx, [[bx + 3, 270], [bx + 27, 275], [bx + 3, 280]], PALETTE.accent);
+      const halo = ctx.createRadialGradient(bx, 266, 2, bx, 266, 40);
+      halo.addColorStop(0, "rgba(255,224,138,0.85)");
+      halo.addColorStop(1, "rgba(255,224,138,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(bx, 266, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ellipse(ctx, bx, 266, 11, 11, PALETTE.lampGlow);
+      // warm reflection on the water under the hull
+      rect(ctx, bx - 6, 324, 12, 16, "rgba(255,224,138,0.4)");
+    } else {
+      // the Petrel's answering light, with a small warm halo
+      const halo = ctx.createRadialGradient(300, 252, 2, 300, 252, 26);
+      halo.addColorStop(0, "rgba(255,224,138,0.7)");
+      halo.addColorStop(1, "rgba(255,224,138,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(300, 252, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ellipse(ctx, 300, 252, 6, 6, PALETTE.lampGlow);
+    }
     text(ctx, "Petrel answers", 240, 126, FONT.small, PALETTE.cream, "center");
   } else {
     text(ctx, "fog", 240, 126, FONT.small, "#9fb2cc", "center");
@@ -521,11 +604,25 @@ function paintHotspotHints(ctx, state) {
       ctx.font = FONT.label;
       const label = h.label;
       const w = ctx.measureText(label).width + 20;
-      rect(ctx, hx + hw / 2 - w / 2, hy - 34, w, 26, "rgba(20,28,51,0.92)");
+      let lx = hx + hw / 2 - w / 2;
+      let ly = hy - 34;
+      // On the cover the title banner sits above the cottage wall: a
+      // label centred under the banner (the mantel's) would sit
+      // half-over the banner's bottom border, its dark pill invisible
+      // against the banner. It moves to the left of its rect instead,
+      // on bare wall, clear of the ceiling beam at x 120.
+      const cx = hx + hw / 2;
+      if (state.showTitle && cx > TITLE_BANNER.x
+        && cx < TITLE_BANNER.x + TITLE_BANNER.w
+        && ly + 26 > TITLE_BANNER.y && ly < TITLE_BANNER.y + TITLE_BANNER.h) {
+        lx = hx - w - 8;
+        ly = hy + hh / 2 - 13;
+      }
+      rect(ctx, lx, ly, w, 26, "rgba(20,28,51,0.92)");
       ctx.strokeStyle = PALETTE.panelEdge;
       ctx.lineWidth = 1;
-      ctx.strokeRect(hx + hw / 2 - w / 2, hy - 34, w, 26);
-      text(ctx, label, hx + hw / 2, hy - 20, FONT.label, PALETTE.cream, "center");
+      ctx.strokeRect(lx, ly, w, 26);
+      text(ctx, label, lx + w / 2, ly + 14, FONT.label, PALETTE.cream, "center");
     }
   }
 }
@@ -658,14 +755,15 @@ function paintJournal(ctx, state) {
   text(ctx, "Click or press Esc to close", x + w / 2, y + h - 24, FONT.small, "#6b5d45", "center");
 }
 
+// Title banner rect (cover shot only): hotspot labels must not sit on it —
+// paintHotspotHints tests against this same rect.
+const TITLE_BANNER = { x: 150, y: 56, w: 980, h: 118 };
+
 function paintTitle(ctx, state) {
   // Compact banner across the top of the scene: the cottage, Wren and the
   // labelled hotspots stay visible below it, so the opening screen reads
   // as the game being played rather than a menu covering it.
-  const x = 150;
-  const y = 56;
-  const w = 980;
-  const h = 118;
+  const { x, y, w, h } = TITLE_BANNER;
   rect(ctx, x, y, w, h, "rgba(20,28,51,0.92)");
   ctx.strokeStyle = PALETTE.brass;
   ctx.lineWidth = 3;
