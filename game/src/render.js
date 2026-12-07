@@ -133,10 +133,52 @@ function glint(ctx, x, y) {
 }
 
 function paintCottage(ctx, state) {
-  rect(ctx, 0, 0, VIEW_W, SCENE_H, "#3a2c20");
-  rect(ctx, 0, 0, VIEW_W, 120, "#2a1f16");
+  // Wall with depth: dark at the ceiling, warm mid-wall, darker again at
+  // the floor line, so the room reads as a lit interior not a flat card.
+  const wall = ctx.createLinearGradient(0, 0, 0, 480);
+  wall.addColorStop(0, "#241a12");
+  wall.addColorStop(0.45, "#463322");
+  wall.addColorStop(1, "#38281a");
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, VIEW_W, 480);
+  // ceiling beams
+  for (let i = 0; i < 4; i += 1) rect(ctx, 120 + i * 320, 0, 26, 480, "rgba(20,14,8,0.35)");
   rect(ctx, 0, 480, VIEW_W, SCENE_H - 480, "#241a12");
   for (let i = 0; i < 9; i += 1) rect(ctx, i * 150, 480, 4, SCENE_H - 480, "#1a120b");
+  rect(ctx, 0, 506, VIEW_W, 3, "#1a120b");
+  rect(ctx, 0, 532, VIEW_W, 3, "#1a120b");
+  // skirting board along the wall base, worn runner rug to the door
+  rect(ctx, 0, 470, VIEW_W, 10, "#5a3d24");
+  rect(ctx, 380, 494, 700, 46, "#23404a");
+  ctx.strokeStyle = "#c9a227";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(386, 499, 688, 36);
+  // hearth stone under the stove
+  rect(ctx, 140, 474, 230, 14, "#4b5563");
+  // pale fog-light spilling from the window across the floor
+  poly(ctx, [[880, 240], [1100, 240], [1160, 480], [820, 480]], "rgba(180,200,220,0.07)");
+  // tide chart pinned to the wall between mantel and drawer: paper with
+  // three wavy tide lines, no words (small text would die at thumbnail size)
+  rect(ctx, 430, 190, 120, 90, PALETTE.paper);
+  ctx.strokeStyle = "#8a7a5c";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(430, 190, 120, 90);
+  ctx.strokeStyle = "#3a5a7a";
+  ctx.lineWidth = 2;
+  for (let r = 0; r < 3; r += 1) {
+    ctx.beginPath();
+    for (let px = 0; px <= 96; px += 8) {
+      const py = 214 + r * 22 + Math.sin(px * 0.12 + r) * 5;
+      if (px === 0) ctx.moveTo(442 + px, py);
+      else ctx.lineTo(442 + px, py);
+    }
+    ctx.stroke();
+  }
+  // coat hooks with a hanging oilskin beside the jetty door
+  rect(ctx, 1040, 250, 64, 10, PALETTE.woodLight);
+  ellipse(ctx, 1056, 255, 4, 4, PALETTE.brass);
+  ellipse(ctx, 1088, 255, 4, 4, PALETTE.brass);
+  poly(ctx, [[1048, 260], [1072, 260], [1078, 330], [1042, 330]], "#2e4a3a");
   // window with fog
   rect(ctx, 880, 70, 220, 170, "#0e1626");
   rect(ctx, 880, 70, 220, 170, "rgba(180,200,220,0.25)");
@@ -149,7 +191,8 @@ function paintCottage(ctx, state) {
     ctx.fillStyle = beam;
     ctx.fillRect(880, 120, 220, 60);
   }
-  // stove
+  // stove, with its flue pipe rising behind the mantel shelf
+  rect(ctx, 232, 150, 30, 160, "#1e1f26");
   rect(ctx, 150, 300, 210, 180, "#23242c");
   rect(ctx, 170, 260, 50, 60, "#23242c");
   rect(ctx, 180, 380, 150, 80, "#15161c");
@@ -323,16 +366,48 @@ function paintLampRoom(ctx, state) {
     poly(ctx, [[cx, cy], [0, cy - 70], [0, cy + 70]], "rgba(255,224,138,0.10)");
   }
   rect(ctx, cx - 70, cy + 70, 140, 90, "#2a3242");
-  rect(ctx, cx - 46, cy - 70, 92, 140, state.flags.lampLit ? "#ffe08a" : "#3a4660");
-  ctx.strokeStyle = "#8a8f98";
+  // Fresnel lens drum: glass bright at the centre, dark at the edges,
+  // with concentric rings around a bullseye core. Dry glass is dull,
+  // oiled glass is warm and ready, lit glass glows — three honest states.
+  const glass = ctx.createLinearGradient(cx - 46, 0, cx + 46, 0);
+  if (state.flags.lampLit) {
+    glass.addColorStop(0, "#c9a227");
+    glass.addColorStop(0.5, "#fff3c4");
+    glass.addColorStop(1, "#c9a227");
+  } else if (state.flags.lampOiled) {
+    glass.addColorStop(0, "#6b5636");
+    glass.addColorStop(0.5, "#e8c98a");
+    glass.addColorStop(1, "#6b5636");
+  } else {
+    glass.addColorStop(0, "#2a3242");
+    glass.addColorStop(0.5, "#4a5878");
+    glass.addColorStop(1, "#2a3242");
+  }
+  ctx.fillStyle = glass;
+  ctx.fillRect(cx - 46, cy - 70, 92, 140);
+  // brass bands top and bottom, two edge mullions only
+  rect(ctx, cx - 50, cy - 74, 100, 10, "#8a6d1f");
+  rect(ctx, cx - 50, cy + 64, 100, 10, "#8a6d1f");
+  rect(ctx, cx - 50, cy - 70, 5, 140, "#8a6d1f");
+  rect(ctx, cx + 45, cy - 70, 5, 140, "#8a6d1f");
+  // Fresnel rings around the core
+  ctx.strokeStyle = state.flags.lampLit ? "#c9a227" : state.flags.lampOiled ? "#a8843c" : "#5a6a8a";
   ctx.lineWidth = 3;
-  for (let i = -2; i <= 2; i += 1) {
+  for (const r of [40, 32, 24]) {
     ctx.beginPath();
-    ctx.moveTo(cx + i * 18, cy - 70);
-    ctx.lineTo(cx + i * 18, cy + 70);
+    ctx.ellipse(cx, cy, r, r * 1.35, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-  ellipse(ctx, cx, cy, state.flags.lampLit ? 26 : 14, state.flags.lampLit ? 34 : 18, state.flags.lampLit ? "#fff3c4" : "#202a40");
+  // bullseye core: flame when lit, trimmed wick over oil when oiled
+  ellipse(ctx, cx, cy, 15, 22, state.flags.lampLit ? "#fff8e0" : state.flags.lampOiled ? "#d9a84e" : "#202a40");
+  if (state.flags.lampLit) {
+    ellipse(ctx, cx, cy + 2, 7, 13, "#ffb347");
+    ellipse(ctx, cx, cy + 4, 3.5, 7, "#fff3c4");
+  } else if (state.flags.lampOiled) {
+    rect(ctx, cx - 2, cy - 6, 4, 16, "#3a2a1a");
+    ctx.fillStyle = "rgba(255,240,200,0.55)";
+    ctx.fillRect(cx - 40, cy + 44, 80, 4);
+  }
   poly(ctx, [[cx - 60, cy - 70], [cx, cy - 104], [cx + 60, cy - 70]], "#2a3242");
   if (state.flags.lampOiled && !state.flags.lampLit) glint(ctx, cx + 60, cy - 40);
   text(ctx, state.flags.lampLit ? "lamp lit" : state.flags.lampOiled ? "lamp oiled — wants a match" : "lamp dry", cx, cy + 186, FONT.small, PALETTE.cream, "center");
