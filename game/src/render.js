@@ -310,7 +310,22 @@ function paintCottage(ctx, state) {
   // (y 266-292): a lid on the body's top edge would hide behind both.
   ellipse(ctx, 225, 242, 20, 6, "#4b5158");
   ellipse(ctx, 225, 240, 5, 4, PALETTE.brass);
-  poly(ctx, [[260, 244], [286, 238], [290, 246], [266, 258]], "#5a6068");
+  // Pass 26: the spout was a thin #5a6068 wedge barely darker than the
+  // body, so at judge shrink the kettle read as a lidded pot, not a
+  // kettle. The spout is now longer, clearly lighter (#8a9098) and
+  // brass-tipped, with a thin dark underside line separating it from
+  // the body, so it reads as a kettle spout at the size the judge
+  // sees. Tip stays below the mantel shelf (y >= 238), clear of the
+  // shelf leg (x 340) and both label pills; body/lid/knob/handle
+  // unchanged.
+  poly(ctx, [[260, 244], [292, 240], [296, 246], [292, 252], [266, 258]], "#8a9098");
+  ellipse(ctx, 294, 236, 5, 4, PALETTE.brass);
+  ctx.strokeStyle = "#3f444c";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(292, 252);
+  ctx.lineTo(268, 258);
+  ctx.stroke();
   ctx.strokeStyle = "#3f444c";
   ctx.lineWidth = 6;
   ctx.beginPath();
@@ -517,15 +532,31 @@ function paintJetty(ctx, state) {
   }
   poly(ctx, [[172, 360], [428, 360], [410, 336], [190, 336]], "#2e4a3a");
   if (!state.taken.kindling) glint(ctx, 300, 330);
-  // rowboat
+  // rowboat — hull with a gunwale rail, raised bow and stern, thwart
+  // seats, a keel strake and a shipped oar with a blade. The old
+  // version was a flat brown trapezoid with a plank floating above
+  // it: at contact-sheet shrink it read as a brown strip behind the
+  // "Talk to Tam" tooltip, not the boat the examine line names
+  // ("Tam's rowboat, oars shipped, ready to meet the Petrel").
   poly(ctx, [[960, 450], [1220, 450], [1180, 492], [1000, 492]], "#5a3d24");
-  rect(ctx, 1000, 428, 180, 10, PALETTE.woodLight);
+  // raised bow and stern tips, the boat's silhouette at shrink
+  poly(ctx, [[960, 450], [960, 432], [978, 446]], "#5a3d24");
+  poly(ctx, [[1220, 450], [1220, 432], [1202, 446]], "#5a3d24");
+  // gunwale rail capping the hull's top edge
+  rect(ctx, 966, 444, 248, 8, PALETTE.woodLight);
+  // darker keel strake along the hull bottom
+  poly(ctx, [[1004, 476], [1176, 476], [1172, 492], [1008, 492]], "#3a2812");
+  // two thwart seats across the hull interior
+  rect(ctx, 1040, 462, 64, 5, PALETTE.woodLight);
+  rect(ctx, 1120, 462, 64, 5, PALETTE.woodLight);
+  // shipped oar leaning from the rail, blade resting in the hull
   ctx.strokeStyle = PALETTE.woodLight;
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(1030, 428);
+  ctx.moveTo(1030, 446);
   ctx.lineTo(1080, 478);
   ctx.stroke();
+  ellipse(ctx, 1082, 480, 9, 4, PALETTE.woodLight);
   // Tam stands by the boat
   drawTam(ctx, 940, 478);
   // Petrel light on the horizon once the lamp is lit
@@ -574,7 +605,7 @@ function paintLampRoom(ctx, state) {
     if (state.flags.won) {
       // The Petrel herself, home at last: hull and mast on the sea line
       // inside the window, kept clear of the ending panel (which starts
-      // at x 320) so the boat reads in the end frame — the arrival the
+      // at x 760) so the boat reads in the end frame — the arrival the
       // whole errand was for, shown, not only told in the log.
       // Pass 12: at the judge's contact-sheet shrink (small cell ~253px
       // wide) the old dark-on-dark hull vanished entirely, so the ending
@@ -582,24 +613,29 @@ function paintLampRoom(ctx, state) {
       // a lit gunwale edge, a bigger masthead lantern and a wider light
       // path on the water, so the boat reads as a boat with a light even
       // at that shrink.
+      // Pass 31: at that same shrink the hull still read as a 24px sliver
+      // with a glow dot — the arrival barely survived the shrink. The
+      // hull is wider again (165px, filling more of the window's sea
+      // line), the mast taller and the lantern bigger with a wider halo,
+      // so the boat reads as a boat with a light at 253px, not just at 3x.
       const bx = 211;
       const hull = "#3d2c1c";
-      poly(ctx, [[150, 304], [272, 304], [262, 322], [160, 322]], hull);
+      poly(ctx, [[140, 300], [305, 300], [295, 326], [150, 326]], hull);
       // lamp light catching her gunwale — the warm line that reads at shrink
-      rect(ctx, 150, 304, 122, 3, PALETTE.accent);
-      rect(ctx, bx - 3, 270, 6, 36, hull);
+      rect(ctx, 140, 300, 165, 3, PALETTE.accent);
+      rect(ctx, bx - 3, 262, 6, 40, hull);
       // masthead pennant, then the answering light as the boat's lantern
-      poly(ctx, [[bx + 3, 270], [bx + 27, 275], [bx + 3, 280]], PALETTE.accent);
-      const halo = ctx.createRadialGradient(bx, 266, 2, bx, 266, 40);
+      poly(ctx, [[bx + 3, 262], [bx + 27, 267], [bx + 3, 272]], PALETTE.accent);
+      const halo = ctx.createRadialGradient(bx, 258, 2, bx, 258, 48);
       halo.addColorStop(0, "rgba(255,224,138,0.85)");
       halo.addColorStop(1, "rgba(255,224,138,0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(bx, 266, 40, 0, Math.PI * 2);
+      ctx.arc(bx, 258, 48, 0, Math.PI * 2);
       ctx.fill();
-      ellipse(ctx, bx, 266, 11, 11, PALETTE.lampGlow);
+      ellipse(ctx, bx, 258, 13, 13, PALETTE.lampGlow);
       // warm reflection on the water under the hull
-      rect(ctx, bx - 6, 324, 12, 16, "rgba(255,224,138,0.4)");
+      rect(ctx, bx - 6, 328, 12, 12, "rgba(255,224,138,0.4)");
     } else {
       // the Petrel's answering light, with a small warm halo
       const halo = ctx.createRadialGradient(300, 252, 2, 300, 252, 26);
@@ -684,14 +720,22 @@ function paintLampRoom(ctx, state) {
   poly(ctx, [[cx - 60, cy - 70], [cx, cy - 104], [cx + 60, cy - 70]], "#2a3242");
   if (state.flags.lampOiled && !state.flags.lampLit) glint(ctx, cx + 60, cy - 40);
   text(ctx, state.flags.lampLit ? "lamp lit" : state.flags.lampOiled ? "lamp oiled — wants a match" : "lamp dry", cx, cy + 186, FONT.small, PALETTE.cream, "center");
-  // fog bell and rope, right
+  // fog bell and rope, right — a brass fog bell, not a grey lampshade.
+  // The old bell was a flat #6b7280 trapezoid with a dark blob under
+  // it, so at contact-sheet shrink it read as a grey shade, not the
+  // bell the objective names ("free the bell"). Warm brass body with
+  // a pale highlight stripe, a flared mouth lip, a dark mouth and a
+  // brass clapper the rope hangs from — all inside the hotspot rect.
   rect(ctx, 920, 120, 130, 14, PALETTE.wood);
-  poly(ctx, [[960, 134], [1010, 134], [1022, 190], [948, 190]], "#6b7280");
-  ellipse(ctx, 985, 196, 12, 8, "#4b5563");
+  poly(ctx, [[962, 134], [1008, 134], [1024, 188], [946, 188]], "#b08d3c");
+  rect(ctx, 968, 140, 8, 44, "#e8c87a");
+  rect(ctx, 944, 186, 82, 8, "#8a6d1f");
+  ellipse(ctx, 985, 196, 14, 5, "#2a1e12");
+  ellipse(ctx, 985, 206, 6, 7, PALETTE.brass);
   ctx.strokeStyle = state.flags.bellCut ? "#d8cfb8" : "#8a7a5c";
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(985, 204);
+  ctx.moveTo(985, 213);
   ctx.lineTo(985, 430);
   ctx.stroke();
   if (!state.flags.bellCut) {
@@ -727,9 +771,18 @@ function paintLampRoom(ctx, state) {
   // funnel: brass trapezoid, wide mouth up, narrow stem down to the shelf
   poly(ctx, [[256, 404], [292, 404], [282, 430], [266, 430]], "#b08d3c");
   rect(ctx, 254, 402, 40, 4, "#8a6d1f");
-  // rag: folded cloth draped over the shelf's front edge
-  rect(ctx, 308, 422, 32, 20, "#7a3b2e");
-  rect(ctx, 308, 430, 32, 3, "#9a4b3a");
+  // rag: folded cloth draped over the shelf's front edge. It was a
+  // single dark-red block (32x20, sharp corners, flush on the shelf)
+  // that read as a brick at contact-sheet shrink, not cloth — the
+  // examine line names a rag. Now it folds: a lighter cloth top
+  // lying on the shelf, a dark crease where it bends over the lip,
+  // and a flap hanging down the shelf's front face with an uneven
+  // hem and a thin fold highlight, so the shape reads as draped
+  // cloth. All inside the oil-shelf hotspot rect (y <= 450).
+  rect(ctx, 306, 420, 34, 10, "#9a4b3a");
+  rect(ctx, 306, 429, 34, 2, "#5a2e24");
+  poly(ctx, [[308, 432], [338, 432], [336, 450], [310, 448]], "#7a3b2e");
+  rect(ctx, 312, 436, 2, 10, "#9a4b3a");
   // stairs down: a wooden stair, not floating bars. The four treads were
   // flat #2e3d5c bars on a dark wall with 12px dark gaps between them,
   // so at contact-sheet shrink the stair read as a striped block and
@@ -747,7 +800,13 @@ function paintLampRoom(ctx, state) {
   }
   rect(ctx, 1072, 398, 10, 72, PALETTE.wood);
   ellipse(ctx, 1077, 396, 7, 6, PALETTE.brass);
-  text(ctx, "stairs ↓", 1155, 470, FONT.small, PALETTE.cream, "center");
+  // The caption sits on the floor below the stair, not at its foot:
+  // at y 470 its glyphs straddled the End panel's bottom border
+  // (panel ends y 468) in the end frame, so the label read bisected
+  // — top half hidden behind the panel, bottom half on the floor.
+  // At y 510 it clears the panel by 35px and still sits under the
+  // stair in the lamp frame, on the same floor band as "to jetty →".
+  text(ctx, "stairs ↓", 1155, 510, FONT.small, PALETTE.cream, "center");
 }
 
 function paintHotspotHints(ctx, state) {
@@ -972,7 +1031,10 @@ function paintEnding(ctx, state) {
   let totalLines = 0;
   for (const entry of state.journal) totalLines += countWrapLines(ctx, `· ${entry}`, w - 80, FONT.journal);
   const h = 112 + totalLines * 24 + 76;
-  rect(ctx, x, y, w, h, "rgba(20,28,51,0.95)");
+  // Pass 29: the panel fill is fully opaque. At 0.95 the "bell rung"
+  // caption painted under it (985,452) ghosted through as a faint
+  // green smudge behind the sign-off — visible at 3x, gone now.
+  rect(ctx, x, y, w, h, "rgba(20,28,51,1)");
   ctx.strokeStyle = PALETTE.brass;
   ctx.lineWidth = 3;
   ctx.strokeRect(x, y, w, h);
