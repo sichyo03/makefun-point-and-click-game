@@ -68,15 +68,29 @@ function paintSky(ctx) {
 
 function paintSea(ctx, horizonY) {
   rect(ctx, 0, horizonY, VIEW_W, SCENE_H - horizonY, PALETTE.sea);
+  // Dusk light lying on the water at the horizon.
+  const glow = ctx.createLinearGradient(0, horizonY, 0, horizonY + 34);
+  glow.addColorStop(0, "rgba(201,123,74,0.38)");
+  glow.addColorStop(1, "rgba(201,123,74,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, horizonY, VIEW_W, 34);
+  // Long soft swells with darker troughs between them.
+  ctx.fillStyle = "rgba(10,20,35,0.22)";
+  ctx.fillRect(0, horizonY + 52, VIEW_W, 12);
+  ctx.fillRect(0, horizonY + 118, VIEW_W, 14);
+  ctx.fillStyle = "rgba(46,90,122,0.55)";
+  ctx.fillRect(0, horizonY + 66, VIEW_W, 4);
+  ctx.fillRect(0, horizonY + 96, VIEW_W, 5);
+  // Wavelets catching the dusk light.
   ctx.fillStyle = PALETTE.seaLight;
   for (let i = 0; i < 26; i += 1) {
     const y = horizonY + 14 + (i % 7) * 22;
     const x = (i * 173) % VIEW_W;
     ctx.fillRect(x, y, 42 + (i % 4) * 16, 3);
   }
-  ctx.fillStyle = "rgba(220,230,240,0.16)";
-  ctx.fillRect(0, horizonY + 30, VIEW_W, 26);
-  ctx.fillRect(0, horizonY + 110, VIEW_W, 34);
+  // Fog drifting low over the water, the fog the bell is for.
+  ctx.fillStyle = "rgba(220,230,240,0.10)";
+  ctx.fillRect(0, horizonY + 88, VIEW_W, 26);
 }
 
 function drawWren(ctx, state) {
@@ -336,15 +350,49 @@ function paintJetty(ctx, state) {
 }
 
 function paintLampRoom(ctx, state) {
-  rect(ctx, 0, 0, VIEW_W, SCENE_H, "#141c33");
+  // Wall with depth: dark at the ceiling, lighter mid-wall, darker at
+  // the floor line — the lamp room was the last flat room in the game.
+  // When the lamp is lit the wall warms toward amber, so the ending
+  // frame reads as a room the lamp is lighting, not a dark card behind
+  // the log panel.
+  const wall = ctx.createLinearGradient(0, 0, 0, 480);
+  if (state.flags.lampLit) {
+    wall.addColorStop(0, "#1a1c30");
+    wall.addColorStop(0.45, "#3a2f22");
+    wall.addColorStop(1, "#241c14");
+  } else {
+    wall.addColorStop(0, "#10182c");
+    wall.addColorStop(0.45, "#1e2a44");
+    wall.addColorStop(1, "#141c30");
+  }
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, VIEW_W, 480);
+  // floor: planks with seams, skirting board along the wall base
   rect(ctx, 0, 470, VIEW_W, SCENE_H - 470, "#1c2742");
-  // window to sea, left
-  rect(ctx, 120, 140, 240, 200, "#1b2a4a");
-  rect(ctx, 120, 240, 240, 100, PALETTE.sea);
-  rect(ctx, 120, 140, 240, 200, "rgba(180,200,220,0.18)");
+  for (let i = 0; i < 9; i += 1) rect(ctx, i * 150, 480, 4, SCENE_H - 480, "#121a2e");
+  rect(ctx, 0, 506, VIEW_W, 3, "#121a2e");
+  rect(ctx, 0, 470, VIEW_W, 10, "#2a2118");
+  // window to sea, left: dusk sky over the water, fog lying low
+  const sky = ctx.createLinearGradient(0, 140, 0, 340);
+  sky.addColorStop(0, PALETTE.skyTop);
+  sky.addColorStop(0.55, PALETTE.skyMid);
+  sky.addColorStop(0.8, PALETTE.dusk);
+  sky.addColorStop(1, PALETTE.sea);
+  ctx.fillStyle = sky;
+  ctx.fillRect(120, 140, 240, 200);
+  ctx.fillStyle = "rgba(220,230,240,0.12)";
+  ctx.fillRect(120, 300, 240, 40);
   rect(ctx, 234, 140, 8, 200, PALETTE.wood);
   rect(ctx, 120, 234, 240, 8, PALETTE.wood);
   if (state.flags.lampLit) {
+    // the Petrel's answering light, with a small warm halo
+    const halo = ctx.createRadialGradient(300, 252, 2, 300, 252, 26);
+    halo.addColorStop(0, "rgba(255,224,138,0.7)");
+    halo.addColorStop(1, "rgba(255,224,138,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(300, 252, 26, 0, Math.PI * 2);
+    ctx.fill();
     ellipse(ctx, 300, 252, 6, 6, PALETTE.lampGlow);
     text(ctx, "Petrel answers", 240, 126, FONT.small, PALETTE.cream, "center");
   } else {
@@ -364,6 +412,14 @@ function paintLampRoom(ctx, state) {
     ctx.fill();
     poly(ctx, [[cx, cy], [VIEW_W, cy - 90], [VIEW_W, cy + 90]], "rgba(255,224,138,0.14)");
     poly(ctx, [[cx, cy], [0, cy - 70], [0, cy + 70]], "rgba(255,224,138,0.10)");
+    // warm pool on the floor under the lamp: the lit lamp lights the room
+    const pool = ctx.createRadialGradient(cx, 470, 4, cx, 470, 180);
+    pool.addColorStop(0, "rgba(255,200,100,0.30)");
+    pool.addColorStop(1, "rgba(255,200,100,0)");
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(cx, 470, 180, 60, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
   rect(ctx, cx - 70, cy + 70, 140, 90, "#2a3242");
   // Fresnel lens drum: glass bright at the centre, dark at the edges,
@@ -440,8 +496,14 @@ function paintLampRoom(ctx, state) {
   rect(ctx, 180, 398, 26, 32, "#3a3f4a");
   rect(ctx, 218, 404, 22, 26, "#3a3f4a");
   poly(ctx, [[258, 430], [274, 404], [290, 430]], "#8a8f98");
-  // stairs down
-  for (let i = 0; i < 4; i += 1) rect(ctx, 1080 + i * 10, 430 - i * 28, 150 - i * 10, 16, "#2e3d5c");
+  // stairs down: tread shading so the stacked bars read as a stair,
+  // plus a newel post with a brass knob at the foot
+  for (let i = 0; i < 4; i += 1) {
+    rect(ctx, 1080 + i * 10, 430 - i * 28, 150 - i * 10, 16, "#2e3d5c");
+    rect(ctx, 1080 + i * 10, 430 - i * 28 + 12, 150 - i * 10, 4, "#1a2438");
+  }
+  rect(ctx, 1072, 398, 10, 72, PALETTE.wood);
+  ellipse(ctx, 1077, 396, 7, 6, PALETTE.brass);
   text(ctx, "stairs ↓", 1155, 470, FONT.small, PALETTE.cream, "center");
 }
 

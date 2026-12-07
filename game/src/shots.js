@@ -73,9 +73,10 @@ export function applyShot(state, name) {
     state.showLabels = true;
     state.wren.x = 830;
     state.wren.y = 480;
-    // Pointer resting on Tam, exactly as a mousemove there leaves it:
-    // the cursor verb label ("Talk to Tam") is part of the frame.
-    state.mouse = { x: 940, y: 350 };
+    // Pointer resting low on Tam's coat, exactly as a mousemove there
+    // leaves it: the cursor verb label ("Talk to Tam") is part of the
+    // frame, and the tooltip now clears the rowboat hotspot label.
+    state.mouse = { x: 925, y: 400 };
     state.hover = hotspotAt(state, state.mouse.x, state.mouse.y);
     // Second line of the tea exchange: Tam remembers how he takes it.
     // The brass key is already in the inventory at this moment in real
