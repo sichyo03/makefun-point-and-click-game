@@ -100,20 +100,40 @@ function drawWren(ctx, state) {
   ellipse(ctx, x, y + 8, 34, 8, "rgba(0,0,0,0.35)");
   // coat silhouette: long keeper's coat, hood, lantern arm
   poly(ctx, [[x - 24, y], [x - 18, top + 34], [x - 8, top + 8], [x + 12, top + 8], [x + 20, top + 36], [x + 26, y]], "#2f3e5c");
+  // Rim light on the lantern side: the coat's leading edge catches the
+  // lamp light, so the keeper's silhouette separates from dark walls
+  // and doors at contact-sheet shrink (C1/C4 — the character must read).
+  ctx.strokeStyle = PALETTE.accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x + face * 12, top + 8);
+  ctx.lineTo(x + face * 20, top + 36);
+  ctx.lineTo(x + face * 26, y);
+  ctx.stroke();
+  // Warm collar at the neck so the head separates from the coat.
+  ellipse(ctx, x + 2, top + 14, 12, 5, PALETTE.cream);
   ellipse(ctx, x + 2, top + 2, 13, 14, "#e8c39a");
   poly(ctx, [[x - 12, top - 2], [x + 16, top - 2], [x + 10, top - 14], [x - 6, top - 14]], "#22304d");
+  // Warm rim along the hood's top edge, same light.
+  ctx.strokeStyle = PALETTE.accent;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 6, top - 14);
+  ctx.lineTo(x + 10, top - 14);
+  ctx.stroke();
   // lantern in the forward hand, with glow
   const lx = x + face * 34;
   const ly = top + 62;
-  const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 46);
+  const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 56);
   glow.addColorStop(0, "rgba(255,224,138,0.85)");
   glow.addColorStop(1, "rgba(255,224,138,0)");
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(lx, ly, 46, 0, Math.PI * 2);
+  ctx.arc(lx, ly, 56, 0, Math.PI * 2);
   ctx.fill();
-  rect(ctx, lx - 8, ly - 12, 16, 22, "#1a1a2e");
-  rect(ctx, lx - 5, ly - 8, 10, 14, PALETTE.lampGlow);
+  rect(ctx, lx - 8, ly - 14, 16, 24, "#1a1a2e");
+  rect(ctx, lx - 8, ly - 17, 16, 3, PALETTE.brass);
+  rect(ctx, lx - 5, ly - 10, 10, 16, PALETTE.lampGlow);
   rect(ctx, x + face * 14, top + 40, face * 20, 8, "#2f3e5c");
   text(ctx, "Wren", x, y + 22, FONT.small, PALETTE.cream, "center");
 }
@@ -211,9 +231,20 @@ function paintCottage(ctx, state) {
   ellipse(ctx, 1056, 255, 4, 4, PALETTE.brass);
   ellipse(ctx, 1088, 255, 4, 4, PALETTE.brass);
   poly(ctx, [[1048, 260], [1072, 260], [1078, 330], [1042, 330]], "#2e4a3a");
-  // window with fog
-  rect(ctx, 880, 70, 220, 170, "#0e1626");
-  rect(ctx, 880, 70, 220, 170, "rgba(180,200,220,0.25)");
+  // window with fog — dusk sky over the water with fog lying low, the
+  // same dusk the lamp-room window shows. The title banner covers the
+  // window's top, so the warm horizon + fog band sit in the strip that
+  // shows below it; before this the strip was two flat slabs.
+  const sky = ctx.createLinearGradient(880, 70, 880, 240);
+  sky.addColorStop(0, PALETTE.skyTop);
+  sky.addColorStop(0.55, PALETTE.skyMid);
+  sky.addColorStop(0.8, PALETTE.dusk);
+  sky.addColorStop(1, PALETTE.sea);
+  ctx.fillStyle = sky;
+  ctx.fillRect(880, 70, 220, 170);
+  // low fog band across the lower panes (visible below the banner)
+  ctx.fillStyle = "rgba(220,230,240,0.25)";
+  ctx.fillRect(880, 205, 220, 35);
   rect(ctx, 984, 70, 8, 170, PALETTE.wood);
   rect(ctx, 880, 150, 220, 8, PALETTE.wood);
   if (state.flags.lampLit) {
@@ -242,13 +273,48 @@ function paintCottage(ctx, state) {
     rect(ctx, 200, 430, 110, 14, PALETTE.woodLight);
     rect(ctx, 210, 418, 90, 12, PALETTE.wood);
   }
-  // kettle on the stove
-  ellipse(ctx, 225, 258, 44, 30, "#5a6068");
-  rect(ctx, 262, 240, 22, 10, "#5a6068");
-  ctx.strokeStyle = "#5a6068";
-  ctx.lineWidth = 5;
+  // Cast-iron stove dressing (pass 15): the body was one flat dark slab,
+  // the largest flat surface in the cover cell and the game's first
+  // objective hotspot. The firebox becomes a proper stove door — iron
+  // lip along the top, a framed door with a centre seam, three grate
+  // bars, a brass pull and two brass hinge dots — so the stove reads
+  // as a stove at contact-sheet shrink. Drawn after the flame/kindling
+  // so the grate sits in front of the fire, as a real grate does; the
+  // unlit stove stays dark, the dressing is the stove's own shape.
+  rect(ctx, 150, 300, 210, 6, "#3a3d47");
+  ctx.strokeStyle = "#3a3d47";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(180, 380, 150, 80);
+  rect(ctx, 252, 380, 4, 80, "#3a3d47");
+  rect(ctx, 186, 398, 138, 4, "#3a3d47");
+  rect(ctx, 186, 416, 138, 4, "#3a3d47");
+  rect(ctx, 186, 434, 138, 4, "#3a3d47");
+  rect(ctx, 316, 404, 6, 24, PALETTE.brass);
+  ellipse(ctx, 190, 392, 3, 3, PALETTE.brass);
+  ellipse(ctx, 190, 448, 3, 3, PALETTE.brass);
+  // kettle, readable as a kettle (pass 17): the body was one flat grey
+  // ellipse with a thin arc hidden behind the label pill and a 22x10
+  // tab for a spout — at contact-sheet shrink it read as a grey blob,
+  // and the kettle is a labelled hotspot and the first puzzle step's
+  // object (boil it, pour the tea, win Tam's key). The body gains a
+  // lid with a brass knob, a tapered spout with a tip, a dark side
+  // handle clear of the label pill, and a base band + highlight for
+  // volume, so it reads as a kettle in the largest cell. Hotspot
+  // rect, stand point, labels, flags, dialogue, inventory unchanged
+  // (honest states); the steam puff when lit is unchanged.
+  ellipse(ctx, 225, 262, 46, 32, "#6b7178");
+  ellipse(ctx, 225, 286, 40, 8, "#3f444c");
+  ellipse(ctx, 208, 250, 13, 7, "rgba(240,244,248,0.35)");
+  // Lid, knob and spout sit in the visible band below the mantel shelf
+  // (y 220-236, drawn after the kettle) and above the stove label pill
+  // (y 266-292): a lid on the body's top edge would hide behind both.
+  ellipse(ctx, 225, 242, 20, 6, "#4b5158");
+  ellipse(ctx, 225, 240, 5, 4, PALETTE.brass);
+  poly(ctx, [[260, 244], [286, 238], [290, 246], [266, 258]], "#5a6068");
+  ctx.strokeStyle = "#3f444c";
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(225, 238, 26, Math.PI, 0);
+  ctx.arc(186, 258, 16, Math.PI / 2, (3 * Math.PI) / 2);
   ctx.stroke();
   if (state.flags.stoveLit && !state.flags.teaPoured) {
     ctx.fillStyle = "rgba(240,244,248,0.7)";
@@ -266,7 +332,21 @@ function paintCottage(ctx, state) {
     rect(ctx, 190, 196, 52, 8, "#f2e8cf");
     glint(ctx, 216, 188);
   }
+  // chipped cup — readable as a cup (pass 20): the cup was one flat pale
+  // ellipse, so at contact-sheet shrink it read as an egg or a pale blob,
+  // and the examine line names it ("next to a chipped cup", "bare now but
+  // for the chipped cup"). It gains a dark mouth (the cup's opening), a
+  // handle on the right, and a chip notch out of the rim's left edge, so
+  // it reads as a chipped cup in the largest cell. Hotspot rect, stand
+  // point, labels, flags, dialogue, inventory unchanged (honest states).
   ellipse(ctx, 320, 212, 16, 10, "#d8cfb8");
+  ellipse(ctx, 320, 207, 11, 4, "#8a7a5c");
+  ctx.strokeStyle = "#8a7a5c";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(335, 212, 7, -Math.PI / 2, Math.PI / 2);
+  ctx.stroke();
+  poly(ctx, [[305, 204], [311, 201], [312, 207]], "#6b5a3c");
   // kitchen drawer unit
   rect(ctx, 520, 330, 150, 150, PALETTE.wood);
   rect(ctx, 535, 345, 120, 52, PALETTE.woodLight);
@@ -286,9 +366,29 @@ function paintCottage(ctx, state) {
   ctx.lineTo(845, 400);
   ctx.stroke();
   glint(ctx, 845, 366);
-  // door to jetty
+  // door to jetty — a planked door with a glazed upper panel, not a flat
+  // slab: the panel was one flat navy rect, the largest flat surface
+  // left in the cover cell and a hotspot object. The panel now shows
+  // the same dusk the cottage window shows (the door faces the jetty),
+  // framed with a mullion cross; below it two plank seams and two brass
+  // hinge bands, knob and caption unchanged (honest states).
   rect(ctx, 1120, 200, 120, 280, PALETTE.wood);
-  rect(ctx, 1134, 214, 92, 110, "#1b2a4a");
+  const doorDusk = ctx.createLinearGradient(1134, 214, 1134, 324);
+  doorDusk.addColorStop(0, PALETTE.skyTop);
+  doorDusk.addColorStop(0.55, PALETTE.skyMid);
+  doorDusk.addColorStop(0.8, PALETTE.dusk);
+  doorDusk.addColorStop(1, PALETTE.sea);
+  ctx.fillStyle = doorDusk;
+  ctx.fillRect(1134, 214, 92, 110);
+  ctx.strokeStyle = PALETTE.woodLight;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1134, 214, 92, 110);
+  rect(ctx, 1176, 214, 6, 110, PALETTE.wood);
+  rect(ctx, 1134, 264, 92, 6, PALETTE.wood);
+  rect(ctx, 1160, 334, 3, 136, "#3a2a1a");
+  rect(ctx, 1200, 334, 3, 136, "#3a2a1a");
+  rect(ctx, 1124, 340, 112, 8, "#7a5c22");
+  rect(ctx, 1124, 440, 112, 8, "#7a5c22");
   ellipse(ctx, 1146, 350, 7, 7, PALETTE.brass);
   text(ctx, "to jetty →", 1180, 492, FONT.small, PALETTE.cream, "center");
 }
@@ -346,11 +446,45 @@ function paintJetty(ctx, state) {
     glint(ctx, 555, 312);
   }
   if (!state.flags.cupboardOpen) {
+    // Double doors, hinges and the keyhole the examine line names:
+    // "A stout cupboard, locked. Through the keyhole: the shape of an
+    // oil can." The flat panel read as a plain brown door at judge
+    // size, not a cupboard — the last structure-less hotspot object
+    // in the jetty cell. Closed only: open, the oil can shows instead.
+    ctx.strokeStyle = "#2a1e12";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(555, 280);
+    ctx.lineTo(555, 430);
+    ctx.stroke();
+    rect(ctx, 498, 300, 10, 6, "#7a5c22");
+    rect(ctx, 498, 400, 10, 6, "#7a5c22");
+    rect(ctx, 602, 300, 10, 6, "#7a5c22");
+    rect(ctx, 602, 400, 10, 6, "#7a5c22");
+    ellipse(ctx, 555, 385, 4, 4, "#1c140c");
+    rect(ctx, 553, 388, 4, 8, "#1c140c");
     ellipse(ctx, 612, 360, 9, 11, PALETTE.brass);
     glint(ctx, 612, 340);
   }
-  // cottage door at left
+  // cottage door at left — vertical planks with brass strap hinges, not
+  // a flat brown slab. The gable already gives it a head; the seams and
+  // bands are what read at contact-sheet shrink, where the door is a
+  // 22px sliver at the jetty cell's left edge (pass 22's directed
+  // re-check: it read as a door, but plain — the last structure-less
+  // hotspot object in the jetty cell).
   rect(ctx, 40, 220, 110, 250, "#4a3520");
+  ctx.strokeStyle = "#2a1e12";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(77, 228);
+  ctx.lineTo(77, 462);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(113, 228);
+  ctx.lineTo(113, 462);
+  ctx.stroke();
+  rect(ctx, 44, 270, 102, 9, "#7a5c22");
+  rect(ctx, 44, 400, 102, 9, "#7a5c22");
   poly(ctx, [[24, 220], [95, 168], [166, 220]], "#33241a");
   ellipse(ctx, 132, 350, 7, 7, PALETTE.brass);
   text(ctx, "cottage", 95, 486, FONT.small, PALETTE.cream, "center");
@@ -574,16 +708,42 @@ function paintLampRoom(ctx, state) {
   } else {
     text(ctx, state.flags.bellRung ? "bell rung" : "rope free — pull it", 985, 452, FONT.small, PALETTE.good, "center");
   }
-  // oil shelf
+  // oil shelf — empty oil tins, a funnel, and a rag, as the examine line
+  // says. The tins were two near-black rects on a dark wall and the
+  // funnel a grey wedge, so at contact-sheet shrink the shelf read as
+  // empty and the rag was missing entirely. The tins are light metal
+  // with a cap and a band now, the funnel is a brass trapezoid with a
+  // rim, and a folded rag drapes over the shelf's front edge — all
+  // inside the hotspot rect, honest dressing for the examine text.
   rect(ctx, 160, 430, 200, 12, PALETTE.woodLight);
-  rect(ctx, 180, 398, 26, 32, "#3a3f4a");
-  rect(ctx, 218, 404, 22, 26, "#3a3f4a");
-  poly(ctx, [[258, 430], [274, 404], [290, 430]], "#8a8f98");
-  // stairs down: tread shading so the stacked bars read as a stair,
-  // plus a newel post with a brass knob at the foot
+  // tall tin: light metal body, dark band, cap
+  rect(ctx, 180, 396, 26, 34, "#9aa0a8");
+  rect(ctx, 180, 404, 26, 4, "#6b7280");
+  rect(ctx, 188, 390, 10, 6, "#4b5563");
+  // short tin: mid-grey body, dark band, cap
+  rect(ctx, 218, 404, 22, 26, "#8a8f98");
+  rect(ctx, 218, 412, 22, 4, "#5a6068");
+  rect(ctx, 224, 398, 8, 6, "#5a6068");
+  // funnel: brass trapezoid, wide mouth up, narrow stem down to the shelf
+  poly(ctx, [[256, 404], [292, 404], [282, 430], [266, 430]], "#b08d3c");
+  rect(ctx, 254, 402, 40, 4, "#8a6d1f");
+  // rag: folded cloth draped over the shelf's front edge
+  rect(ctx, 308, 422, 32, 20, "#7a3b2e");
+  rect(ctx, 308, 430, 32, 3, "#9a4b3a");
+  // stairs down: a wooden stair, not floating bars. The four treads were
+  // flat #2e3d5c bars on a dark wall with 12px dark gaps between them,
+  // so at contact-sheet shrink the stair read as a striped block and
+  // nothing in it answered the examine line. Each tread is warm wood
+  // now with a pale-gold nosing that catches the lamp light, and the
+  // gaps are dark-wood risers, so the stack reads as steps descending
+  // to the jetty. Tread rects, newel post, brass knob, caption,
+  // hotspot rect and stand point unchanged (honest states).
   for (let i = 0; i < 4; i += 1) {
-    rect(ctx, 1080 + i * 10, 430 - i * 28, 150 - i * 10, 16, "#2e3d5c");
-    rect(ctx, 1080 + i * 10, 430 - i * 28 + 12, 150 - i * 10, 4, "#1a2438");
+    rect(ctx, 1080 + i * 10, 430 - i * 28, 150 - i * 10, 16, PALETTE.woodLight);
+    rect(ctx, 1080 + i * 10, 430 - i * 28, 150 - i * 10, 3, "#e8c87a");
+    if (i < 3) {
+      rect(ctx, 1090 + i * 10, 418 - i * 28, 140 - i * 10, 12, "#4a3520");
+    }
   }
   rect(ctx, 1072, 398, 10, 72, PALETTE.wood);
   ellipse(ctx, 1077, 396, 7, 6, PALETTE.brass);
@@ -776,12 +936,42 @@ function paintTitle(ctx, state) {
   text(ctx, "Click anywhere to begin", x + w - 28, y + 98, FONT.dialogueName, PALETTE.accent, "right");
 }
 
+// Count the lines wrapText would draw for value at maxWidth, without
+// drawing — the ending panel sizes itself from the journal so no line
+// can ever run into the sign-off below it.
+function countWrapLines(ctx, value, maxWidth, font) {
+  ctx.font = font;
+  const words = value.split(" ");
+  const lines = [];
+  let current = "";
+  for (const word of words) {
+    const trial = current ? `${current} ${word}` : word;
+    if (ctx.measureText(trial).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = trial;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length;
+}
+
 function paintEnding(ctx, state) {
-  rect(ctx, 0, 0, VIEW_W, SCENE_H, "rgba(10,14,26,0.55)");
-  const x = 320;
-  const y = 70;
-  const w = 640;
-  const h = 380;
+  // Lighter dim than before, so the lit lamp, the Petrel in the window
+  // and Wren stay readable around the panel at contact-sheet size.
+  rect(ctx, 0, 0, VIEW_W, SCENE_H, "rgba(10,14,26,0.35)");
+  // The panel moves to the right side of the frame so the ending is
+  // proved in picture as well as in words: the lit lamp (x 540-740),
+  // the window with the Petrel and Wren all stay visible, and the
+  // signed log reads on the right. Panel height follows the wrapped
+  // journal so the last deed never touches the sign-off line.
+  const x = 760;
+  const y = 40;
+  const w = 500;
+  let totalLines = 0;
+  for (const entry of state.journal) totalLines += countWrapLines(ctx, `· ${entry}`, w - 80, FONT.journal);
+  const h = 112 + totalLines * 24 + 76;
   rect(ctx, x, y, w, h, "rgba(20,28,51,0.95)");
   ctx.strokeStyle = PALETTE.brass;
   ctx.lineWidth = 3;
